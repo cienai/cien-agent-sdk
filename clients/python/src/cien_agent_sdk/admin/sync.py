@@ -11,6 +11,10 @@ from ..utils import drop_none
 class AdminSyncAPI(EndpointGroup):
     """/api/admin/sync endpoints."""
 
+    def mapping_options(self) -> dict[str, list[str]]:
+        """Return the server-owned mapping options for each sync category."""
+        return self._get("/api/admin/sync/mapping-options")
+
     def list(
         self,
         *,
