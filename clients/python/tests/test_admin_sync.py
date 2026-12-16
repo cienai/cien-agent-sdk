@@ -181,3 +181,15 @@ def test_update_invalidates_cached_sync_record_and_list(base_url: str) -> None:
     api.list(coid="co-1")
 
     assert session.request.call_count == 5
+
+
+def test_mapping_options_reads_server_contract(base_url: str) -> None:
+    session = Mock()
+    options = {"crm": ["salesforce", "custom"], "erp": ["custom"]}
+    session.request.return_value = Mock(
+        status_code=200, content=b'{}', headers={"content-type": "application/json"},
+        json=Mock(return_value=options),
+    )
+    api = AdminSyncAPI(HTTPTransport(base_url=base_url, session=session))
+    assert api.mapping_options() == options
+    assert session.request.call_args.kwargs['url'].endswith('/api/admin/sync/mapping-options')
