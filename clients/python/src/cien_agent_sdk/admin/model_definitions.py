@@ -67,15 +67,29 @@ class AdminModelDefinitionsAPI(EndpointGroup):
         """Replace the class registry with the lists declared by model code.
 
         Each group is ``{"class_group", "model_key" (legacy_model_name or None), "exported", "classes"}``; several
-        groups may share one ``model_key``. ``definitions`` (``{"model_key", "display_name", "description"}``)
-        are the rule-based Model Definitions model code owns: the server creates, updates or deactivates them
-        to match. Omit it to leave the stored ones untouched.
+        groups may share one ``model_key``. ``definitions`` (``{"model_key", "display_name", "description"}``, and
+        optionally ``"output"`` and ``"settings"``) are the rule-based Model Definitions model code owns: the server
+        creates, updates or deactivates them to match, and keeps the setting values people changed. Omit it to
+        leave the stored ones untouched.
         Idempotent: replaying the stored ``version`` and content returns ``changed: False``.
         """
         body: dict[str, Any] = {"version": version, "groups": groups}
         if definitions is not None:
             body["definitions"] = definitions
         return self._put("/api/model-classes", json=body)
+
+    def save_exceptions(self, *, co_id: str, pipeline_run_id: str, definition_id: str, definition_version: str,
+                        records: list[dict[str, Any]]) -> dict[str, Any]:
+        """Record what a rule-based model flagged or changed in one pipeline run (cienai/cien-agent#1452).
+
+        Each record is ``{"entity", "record_id", "deal_state" ("open", "closed_lost" or "won"), "crm_amount",
+        "threshold", "action" ("logged" or "capped"), "result_amount"}``; at most 1,000 per call. Sending an entity
+        and ``record_id`` again for the same run replaces its record.
+        """
+        return self._transport.request("POST", "/api/admin/model-exceptions", headers={"x-cien-coid": str(co_id)}, json={
+            "coid": co_id, "pipeline_run_id": pipeline_run_id, "definition_id": definition_id,
+            "definition_version": definition_version, "records": records,
+        })
 
     def prepare_execution(self, definition_id: str, *, co_id: str, include_credential: bool = False) -> dict[str, Any]:
         """Resolve the definition's linked third-party service for ``co_id`` into an execution receipt.
