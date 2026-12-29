@@ -195,6 +195,21 @@ def test_sync_class_registry_sends_code_declared_definitions_only_when_given(bas
     assert session.request.call_args.kwargs["json"]["definitions"] == []
 
 
+def test_save_exceptions_posts_the_batch_for_the_company(base_url: str) -> None:
+    session = _json_session({"saved": 1})
+    api = AdminModelDefinitionsAPI(HTTPTransport(base_url=base_url, session=session))
+    batch = {"pipeline_run_id": "run-1", "definition_id": "rule-based-booking-amt-outlier", "definition_version": "v1",
+             "records": [{"entity": "opps", "record_id": "deal", "deal_state": "won", "crm_amount": 9e7,
+                          "threshold": 5e6, "action": "logged", "result_amount": 9e7}]}
+
+    assert api.save_exceptions(co_id="42", **batch) == {"saved": 1}
+    call = session.request.call_args.kwargs
+    assert call["method"] == "POST"
+    assert call["url"].endswith("/api/admin/model-exceptions")
+    assert call["headers"]["x-cien-coid"] == "42"
+    assert call["json"] == {"coid": "42", **batch}
+
+
 def test_prepare_execution_requests_the_credential_only_when_asked(base_url: str) -> None:
     session = _json_session({**RECEIPT, "credential": "provider-secret"})
     api = AdminModelDefinitionsAPI(HTTPTransport(base_url=base_url, session=session))
